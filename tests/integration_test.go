@@ -22,9 +22,10 @@ import (
 )
 
 type capturedRequest struct {
-	Model    string        `json:"model"`
-	Stream   bool          `json:"stream"`
-	Messages []llm.Message `json:"messages"`
+	Model           string        `json:"model"`
+	Stream          bool          `json:"stream"`
+	ReasoningEffort string        `json:"reasoning_effort"`
+	Messages        []llm.Message `json:"messages"`
 }
 
 func writeSSEDelta(w http.ResponseWriter, flusher http.Flusher, content string) {
@@ -65,7 +66,7 @@ func TestShortTextStreamingEndToEnd(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := llm.NewClient(srv.URL+"/v1", "test-model", "secret-token", 5*time.Second)
+	client := llm.NewClient(srv.URL+"/v1", "test-model", "secret-token", "low", 5*time.Second)
 	var updates []string
 	res, err := polish.Run(context.Background(), client, "然后呢，选中文本后按 SUPER+H 整理 42 字", config.DefaultConfig().Chunk, func(p polish.Progress) {
 		updates = append(updates, p.AccumText)
@@ -76,7 +77,7 @@ func TestShortTextStreamingEndToEnd(t *testing.T) {
 	if gotAuth != "Bearer secret-token" {
 		t.Fatalf("unexpected auth header: %q", gotAuth)
 	}
-	if !gotReq.Stream || gotReq.Model != "test-model" {
+	if !gotReq.Stream || gotReq.Model != "test-model" || gotReq.ReasoningEffort != "low" {
 		t.Fatalf("unexpected request: %+v", gotReq)
 	}
 	want := "选中文本后，按 SUPER+H 整理 42 字。"
@@ -128,7 +129,7 @@ func TestLongTextChunkingAndSeamContext(t *testing.T) {
 	}
 
 	var maxChunkTotal int
-	client := llm.NewClient(srv.URL, "chunk-model", "k", 5*time.Second)
+	client := llm.NewClient(srv.URL, "chunk-model", "k", "low", 5*time.Second)
 	cfg := config.ChunkConfig{ThresholdChars: 1500, MaxChars: 1000}
 	res, err := polish.Run(context.Background(), client, longText, cfg, func(p polish.Progress) {
 		if p.ChunkTotal > maxChunkTotal {
@@ -197,7 +198,7 @@ func TestLLMErrorHandling(t *testing.T) {
 			http.Error(w, "upstream failure", http.StatusInternalServerError)
 		}))
 		defer srv.Close()
-		client := llm.NewClient(srv.URL, "m", "k", 2*time.Second)
+		client := llm.NewClient(srv.URL, "m", "k", "", 2*time.Second)
 		_, err := client.StreamChat(context.Background(), []llm.Message{{Role: "user", Content: "hi"}}, nil)
 		if err == nil || !strings.Contains(err.Error(), "500") {
 			t.Fatalf("expected HTTP 500 error, got %v", err)
@@ -210,7 +211,7 @@ func TestLLMErrorHandling(t *testing.T) {
 			_, _ = fmt.Fprint(w, "data: {not-json\n\n")
 		}))
 		defer srv.Close()
-		client := llm.NewClient(srv.URL, "m", "k", 2*time.Second)
+		client := llm.NewClient(srv.URL, "m", "k", "", 2*time.Second)
 		_, err := client.StreamChat(context.Background(), []llm.Message{{Role: "user", Content: "hi"}}, nil)
 		if err == nil || !strings.Contains(err.Error(), "invalid SSE frame") {
 			t.Fatalf("expected invalid SSE frame error, got %v", err)
@@ -225,7 +226,7 @@ func TestLLMErrorHandling(t *testing.T) {
 			}
 		}))
 		defer srv.Close()
-		client := llm.NewClient(srv.URL, "m", "k", 120*time.Millisecond)
+		client := llm.NewClient(srv.URL, "m", "k", "", 120*time.Millisecond)
 		_, err := client.StreamChat(context.Background(), []llm.Message{{Role: "user", Content: "hi"}}, nil)
 		if err == nil {
 			t.Fatalf("expected timeout error")

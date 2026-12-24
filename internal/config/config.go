@@ -18,10 +18,11 @@ type Config struct {
 }
 
 type APIConfig struct {
-	BaseURL    string `toml:"base_url"`
-	Model      string `toml:"model"`
-	APIKeyEnv  string `toml:"api_key_env"`
-	TimeoutSec int    `toml:"timeout_sec"`
+	BaseURL         string `toml:"base_url"`
+	Model           string `toml:"model"`
+	APIKeyEnv       string `toml:"api_key_env"`
+	ReasoningEffort string `toml:"reasoning_effort"`
+	TimeoutSec      int    `toml:"timeout_sec"`
 }
 
 type ChunkConfig struct {
@@ -37,10 +38,11 @@ type PasteConfig struct {
 func DefaultConfig() Config {
 	return Config{
 		API: APIConfig{
-			BaseURL:    "https://api.openai.com/v1",
-			Model:      "gpt-4o-mini",
-			APIKeyEnv:  "OPENAI_API_KEY",
-			TimeoutSec: 45,
+			BaseURL:         "https://api.openai.com/v1",
+			Model:           "gpt-4o-mini",
+			APIKeyEnv:       "OPENAI_API_KEY",
+			ReasoningEffort: "low",
+			TimeoutSec:      45,
 		},
 		Chunk: ChunkConfig{
 			ThresholdChars: 1500,
@@ -87,9 +89,6 @@ func Validate(cfg Config) error {
 	if strings.TrimSpace(cfg.API.Model) == "" {
 		return errors.New("api.model must not be empty")
 	}
-	if strings.TrimSpace(cfg.API.APIKeyEnv) == "" {
-		return errors.New("api.api_key_env must not be empty")
-	}
 	if cfg.API.TimeoutSec <= 0 {
 		return fmt.Errorf("api.timeout_sec must be positive, got %d", cfg.API.TimeoutSec)
 	}
@@ -109,9 +108,13 @@ func Validate(cfg Config) error {
 }
 
 func ResolveAPIKey(api APIConfig) (string, error) {
-	val := strings.TrimSpace(os.Getenv(api.APIKeyEnv))
+	envName := strings.TrimSpace(api.APIKeyEnv)
+	if envName == "" {
+		return "", nil
+	}
+	val := strings.TrimSpace(os.Getenv(envName))
 	if val == "" {
-		return "", fmt.Errorf("missing API key env var: %s", api.APIKeyEnv)
+		return "", fmt.Errorf("missing API key env var: %s", envName)
 	}
 	return val, nil
 }

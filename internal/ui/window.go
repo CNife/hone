@@ -276,6 +276,7 @@ func (sess *session) startPolish() {
 		sess.cfg.API.BaseURL,
 		sess.cfg.API.Model,
 		apiKey,
+		sess.cfg.API.ReasoningEffort,
 		time.Duration(sess.cfg.API.TimeoutSec)*time.Second,
 	)
 

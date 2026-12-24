@@ -91,10 +91,15 @@ func runCheckConfig() error {
 	} else {
 		fmt.Printf("config: %s (ok)\n", path)
 	}
-	fmt.Printf("base_url: %s\nmodel: %s\napi_key_env: %s\n", cfg.API.BaseURL, cfg.API.Model, cfg.API.APIKeyEnv)
-	if _, err := config.ResolveAPIKey(cfg.API); err != nil {
+	fmt.Printf("base_url: %s\nmodel: %s\nreasoning_effort: %s\napi_key_env: %s\n", cfg.API.BaseURL, cfg.API.Model, cfg.API.ReasoningEffort, cfg.API.APIKeyEnv)
+	key, err := config.ResolveAPIKey(cfg.API)
+	if err != nil {
 		return err
 	}
-	fmt.Println("api_key: present")
+	if key == "" {
+		fmt.Println("api_key: not required")
+	} else {
+		fmt.Println("api_key: present")
+	}
 	return nil
 }

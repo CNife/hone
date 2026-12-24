@@ -26,6 +26,7 @@ o.window("io\\.cnife\\.hone", { float = true })
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"
 api_key_env = "OPENAI_API_KEY"
+reasoning_effort = "low"
 timeout_sec = 45
 
 [chunk]
@@ -37,7 +38,7 @@ copy_timeout_ms = 150
 restore_delay_ms = 180
 ```
 
-使用 `hone check-config` 校验配置文件与环境变量。
+使用 `hone check-config` 校验配置文件与环境变量；若接入无需密钥的本地网关（如 Magpie），将 `api_key_env` 留空即可。
 
 ## 快捷键
 

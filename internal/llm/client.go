@@ -19,17 +19,19 @@ type Message struct {
 }
 
 type Client struct {
-	baseURL    string
-	model      string
-	apiKey     string
-	httpClient *http.Client
-	timeout    time.Duration
+	baseURL         string
+	model           string
+	apiKey          string
+	reasoningEffort string
+	httpClient      *http.Client
+	timeout         time.Duration
 }
 
 type chatRequest struct {
-	Model    string    `json:"model"`
-	Messages []Message `json:"messages"`
-	Stream   bool      `json:"stream"`
+	Model           string    `json:"model"`
+	Messages        []Message `json:"messages"`
+	Stream          bool      `json:"stream"`
+	ReasoningEffort string    `json:"reasoning_effort,omitempty"`
 }
 
 type sseChunk struct {
@@ -44,13 +46,14 @@ type sseChunk struct {
 	} `json:"error"`
 }
 
-func NewClient(baseURL, model, apiKey string, timeout time.Duration) *Client {
+func NewClient(baseURL, model, apiKey, reasoningEffort string, timeout time.Duration) *Client {
 	return &Client{
-		baseURL:    strings.TrimRight(strings.TrimSpace(baseURL), "/"),
-		model:      strings.TrimSpace(model),
-		apiKey:     strings.TrimSpace(apiKey),
-		httpClient: &http.Client{},
-		timeout:    timeout,
+		baseURL:         strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		model:           strings.TrimSpace(model),
+		apiKey:          strings.TrimSpace(apiKey),
+		reasoningEffort: strings.TrimSpace(reasoningEffort),
+		httpClient:      &http.Client{},
+		timeout:         timeout,
 	}
 }
 
@@ -59,9 +62,10 @@ func (c *Client) StreamChat(ctx context.Context, messages []Message, onDelta fun
 	defer cancel()
 
 	body, err := json.Marshal(chatRequest{
-		Model:    c.model,
-		Messages: messages,
-		Stream:   true,
+		Model:           c.model,
+		Messages:        messages,
+		Stream:          true,
+		ReasoningEffort: c.reasoningEffort,
 	})
 	if err != nil {
 		return "", fmt.Errorf("encode request: %w", err)
