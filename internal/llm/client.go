@@ -85,7 +85,7 @@ func (c *Client) StreamChat(ctx context.Context, messages []Message, onDelta fun
 	if err != nil {
 		return "", fmt.Errorf("request llm: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 512))

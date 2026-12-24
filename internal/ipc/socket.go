@@ -83,7 +83,7 @@ func (s *Server) Start(ctx context.Context, onTrigger func(done func())) error {
 }
 
 func (s *Server) handleConn(conn net.Conn, onTrigger func(done func())) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
 
 	line, err := bufio.NewReader(conn).ReadBytes('\n')
@@ -131,7 +131,7 @@ func send(socketPath string, req Request, timeout time.Duration) (Response, erro
 	if err != nil {
 		return Response{}, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(timeout))
 
 	data, err := json.Marshal(req)

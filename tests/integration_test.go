@@ -120,7 +120,7 @@ func TestLongTextChunkingAndSeamContext(t *testing.T) {
 		if i > 1 {
 			sb.WriteString("\n\n")
 		}
-		sb.WriteString(fmt.Sprintf("第%d段开始。", i))
+		fmt.Fprintf(&sb, "第%d段开始。", i)
 		sb.WriteString(strings.Repeat("这是一个用来测试长文本自然段自动分块与衔接上下文传递的中文句子。", 17))
 	}
 	longText := sb.String()
