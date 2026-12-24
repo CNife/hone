@@ -17,9 +17,9 @@ ael.Requirement("single_active_session") {
     statement = "The daemon accepts one active polish trigger at a time over its Unix domain socket and reports busy for concurrent requests."
 }
 
-ael.Requirement("cursor_near_popup") {
-    title = "Cursor-near floating popup"
-    statement = "The Hyprland helper computes popup coordinates near the cursor while clamping the window within the active monitor work area."
+ael.Requirement("centered_popup") {
+    title = "Monitor-centered floating popup"
+    statement = "The Hyprland helper centers the popup inside the active window monitor work area and positions the mapped window by address."
 }
 
 ael.Invariant("single_active_trigger") {
@@ -83,10 +83,10 @@ ael.Component("llm") {
 
 ael.Component("hypr") {
     title = "Hyprland desktop integration"
-    statement = "Interacts with Hyprland dispatchers and clipboard helpers for selection capture, monitor-clamped popup positioning, and pasteback."
+    statement = "Interacts with Hyprland dispatchers and clipboard helpers for selection capture, monitor-centered popup positioning, and pasteback."
     runtime = "go_package"
     uses = [ref.component("config")]
-    satisfies = [ref.requirement("cursor_near_popup")]
+    satisfies = [ref.requirement("centered_popup")]
     forbids = [
         ael.Forbid(ref.component("ui")) {
             reason = "Hyprland integration must not depend on the MyGo window layer."
@@ -202,9 +202,9 @@ impl.Bind(ref.requirement("single_active_session")) {
     ]
 }
 
-impl.Bind(ref.requirement("cursor_near_popup")) {
+impl.Bind(ref.requirement("centered_popup")) {
     verified_by = [
-        impl.symbol("TestMonitorCursorPositioning")
+        impl.symbol("TestMonitorCenteredPositioning")
     ]
 }
 

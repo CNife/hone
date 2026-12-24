@@ -1,6 +1,6 @@
 # hone
 
-Omarchy / Hyprland (Wayland) 原生极简 LLM 文本整理工具。在任意应用中选中文本后按 `SUPER + H`，调用 OpenAI `/v1/chat/completions` 流式整理，在鼠标附近弹出左右双栏只读 diff 染色窗口，按 `Enter` 原地替换。
+Omarchy / Hyprland (Wayland) 原生极简 LLM 文本整理工具。在任意应用中选中文本后按 `SUPER + H`，调用 OpenAI `/v1/chat/completions` 流式整理，在当前显示器居中弹出左右双栏只读 diff 染色窗口，按 `Enter` 原地替换。
 
 ## 安装
 

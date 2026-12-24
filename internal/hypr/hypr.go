@@ -18,27 +18,27 @@ import (
 
 const (
 	AppID        = "io.cnife.hone"
-	screenMargin = 16
 	keyHoldDelay = 50 * time.Millisecond
 )
 
 var ErrNoSelection = errors.New("no text selected")
 
-type CursorPos struct {
-	X int `json:"x"`
-	Y int `json:"y"`
+type WorkspaceRef struct {
+	ID int `json:"id"`
 }
 
 type Monitor struct {
-	Name      string  `json:"name"`
-	X         int     `json:"x"`
-	Y         int     `json:"y"`
-	Width     int     `json:"width"`
-	Height    int     `json:"height"`
-	Scale     float64 `json:"scale"`
-	Transform int     `json:"transform"`
-	Reserved  [4]int  `json:"reserved"`
-	Focused   bool    `json:"focused"`
+	ID              int          `json:"id"`
+	Name            string       `json:"name"`
+	X               int          `json:"x"`
+	Y               int          `json:"y"`
+	Width           int          `json:"width"`
+	Height          int          `json:"height"`
+	Scale           float64      `json:"scale"`
+	Transform       int          `json:"transform"`
+	Reserved        [4]int       `json:"reserved"`
+	Focused         bool         `json:"focused"`
+	ActiveWorkspace WorkspaceRef `json:"activeWorkspace"`
 }
 
 func (m Monitor) LogicalSize() (int, int) {
@@ -63,10 +63,24 @@ func (m Monitor) WorkArea() (x, y, w, h int) {
 }
 
 type ActiveWindow struct {
-	Address    string   `json:"address"`
-	Class      string   `json:"class"`
-	Tags       []string `json:"tags"`
-	IsTerminal bool     `json:"-"`
+	Address    string       `json:"address"`
+	Class      string       `json:"class"`
+	Monitor    int          `json:"monitor"`
+	Workspace  WorkspaceRef `json:"workspace"`
+	Tags       []string     `json:"tags"`
+	IsTerminal bool         `json:"-"`
+}
+
+type Client struct {
+	Address   string       `json:"address"`
+	Class     string       `json:"class"`
+	PID       int          `json:"pid"`
+	Mapped    bool         `json:"mapped"`
+	Floating  bool         `json:"floating"`
+	At        [2]int       `json:"at"`
+	Size      [2]int       `json:"size"`
+	Monitor   int          `json:"monitor"`
+	Workspace WorkspaceRef `json:"workspace"`
 }
 
 type ClipboardBackup struct {
@@ -89,14 +103,15 @@ func IsTerminal(tags []string) bool {
 	return false
 }
 
-func FindMonitorForCursor(cursor CursorPos, monitors []Monitor) (Monitor, bool) {
+func FindMonitorForWindow(win ActiveWindow, monitors []Monitor) (Monitor, bool) {
 	if len(monitors) == 0 {
 		return Monitor{}, false
 	}
-	for _, m := range monitors {
-		lw, lh := m.LogicalSize()
-		if cursor.X >= m.X && cursor.X < m.X+lw && cursor.Y >= m.Y && cursor.Y < m.Y+lh {
-			return m, true
+	if win.Address != "" {
+		for _, m := range monitors {
+			if m.ID == win.Monitor {
+				return m, true
+			}
 		}
 	}
 	for _, m := range monitors {
@@ -127,35 +142,34 @@ func ComputeWindowSize(charCount int, mon Monitor) (int, int) {
 	return max(w, 320), max(h, 180)
 }
 
-func ComputeWindowPosition(cursor CursorPos, mon Monitor, winW, winH int) (int, int) {
+func ComputeCenteredPosition(mon Monitor, winW, winH int) (int, int) {
 	ax, ay, aw, ah := mon.WorkArea()
-	minX := ax + screenMargin
-	minY := ay + screenMargin
-	maxX := ax + aw - winW - screenMargin
-	maxY := ay + ah - winH - screenMargin
-
-	x := cursor.X - winW/2
-	y := cursor.Y - winH/2
-
-	if maxX < minX {
-		x = ax + (aw-winW)/2
-	} else {
-		x = clamp(x, minX, maxX)
-	}
-	if maxY < minY {
-		y = ay + (ah-winH)/2
-	} else {
-		y = clamp(y, minY, maxY)
-	}
-	return x, y
+	return ax + (aw-winW)/2, ay + (ah-winH)/2
 }
 
-func clamp(v, lo, hi int) int {
-	if v < lo {
-		return lo
+func FindMappedClient(clients []Client, appID string, pid int) (Client, bool) {
+	for _, c := range clients {
+		if !c.Mapped || c.Class != appID {
+			continue
+		}
+		if pid > 0 && c.PID != pid {
+			continue
+		}
+		return c, true
 	}
-	if v > hi {
-		return hi
+	return Client{}, false
+}
+
+func IsWindowAt(c Client, x, y, w, h, tol int) bool {
+	return absInt(c.At[0]-x) <= tol &&
+		absInt(c.At[1]-y) <= tol &&
+		absInt(c.Size[0]-w) <= tol &&
+		absInt(c.Size[1]-h) <= tol
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
 	}
 	return v
 }
@@ -173,16 +187,16 @@ func QueryActiveWindow() (ActiveWindow, error) {
 	return w, nil
 }
 
-func QueryCursorPos() (CursorPos, error) {
-	out, err := exec.Command("hyprctl", "cursorpos", "-j").Output()
+func QueryClients() ([]Client, error) {
+	out, err := exec.Command("hyprctl", "clients", "-j").Output()
 	if err != nil {
-		return CursorPos{}, fmt.Errorf("hyprctl cursorpos: %w", err)
+		return nil, fmt.Errorf("hyprctl clients: %w", err)
 	}
-	var p CursorPos
-	if err := json.Unmarshal(out, &p); err != nil {
-		return CursorPos{}, fmt.Errorf("parse cursorpos: %w", err)
+	var clients []Client
+	if err := json.Unmarshal(out, &clients); err != nil {
+		return nil, fmt.Errorf("parse clients: %w", err)
 	}
-	return p, nil
+	return clients, nil
 }
 
 func QueryMonitors() ([]Monitor, error) {
@@ -219,8 +233,20 @@ func UniversalPaste() error {
 	return hyprDispatch("o.universal_paste")
 }
 
-func PositionWindow(appID string, x, y, w, h int) error {
-	target := "class:" + appID
+func MoveWindowToWorkspace(address string, workspaceID int) error {
+	if address == "" || workspaceID <= 0 {
+		return nil
+	}
+	target := "address:" + address
+	expr := fmt.Sprintf(`hl.dsp.window.move({ workspace = %q, follow = false, window = %q })`, fmt.Sprintf("%d", workspaceID), target)
+	return hyprDispatch(expr)
+}
+
+func PositionWindow(address string, x, y, w, h int) error {
+	if address == "" {
+		return errors.New("empty window address")
+	}
+	target := "address:" + address
 	resizeExpr := fmt.Sprintf(`hl.dsp.window.resize({ x = %d, y = %d, relative = false, window = %q })`, w, h, target)
 	moveExpr := fmt.Sprintf(`hl.dsp.window.move({ x = %d, y = %d, relative = false, window = %q })`, x, y, target)
 	if err := hyprDispatch(resizeExpr); err != nil {

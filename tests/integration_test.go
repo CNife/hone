@@ -301,8 +301,9 @@ func TestIPCTriggerDeduplication(t *testing.T) {
 	}
 }
 
-func TestMonitorCursorPositioning(t *testing.T) {
+func TestMonitorCenteredPositioning(t *testing.T) {
 	dp1 := hypr.Monitor{
+		ID:        0,
 		Name:      "DP-1",
 		X:         1350,
 		Y:         0,
@@ -314,6 +315,7 @@ func TestMonitorCursorPositioning(t *testing.T) {
 		Focused:   true,
 	}
 	hdmi := hypr.Monitor{
+		ID:        1,
 		Name:      "HDMI-A-1",
 		X:         0,
 		Y:         0,
@@ -335,9 +337,14 @@ func TestMonitorCursorPositioning(t *testing.T) {
 		t.Fatalf("HDMI-A-1 rotated logical size got %dx%d, want 1350x2400", hw, hh)
 	}
 
-	mon, ok := hypr.FindMonitorForCursor(hypr.CursorPos{X: 300, Y: 1800}, monitors)
+	mon, ok := hypr.FindMonitorForWindow(hypr.ActiveWindow{Address: "0xabc", Monitor: 1}, monitors)
 	if !ok || mon.Name != "HDMI-A-1" {
-		t.Fatalf("expected HDMI-A-1 for cursor (300,1800), got %+v", mon)
+		t.Fatalf("expected HDMI-A-1 for active window on monitor 1, got %+v", mon)
+	}
+
+	monFallback, ok := hypr.FindMonitorForWindow(hypr.ActiveWindow{}, monitors)
+	if !ok || monFallback.Name != "DP-1" {
+		t.Fatalf("expected focused DP-1 fallback, got %+v", monFallback)
 	}
 
 	w, h := hypr.ComputeWindowSize(120, dp1)
@@ -345,19 +352,31 @@ func TestMonitorCursorPositioning(t *testing.T) {
 		t.Fatalf("short window size got %dx%d, want 640x260", w, h)
 	}
 
-	x, y := hypr.ComputeWindowPosition(hypr.CursorPos{X: 2550, Y: 680}, dp1, w, h)
-	if x != 2550-w/2 || y != 680-h/2 {
-		t.Fatalf("center position got (%d,%d), want (%d,%d)", x, y, 2550-w/2, 680-h/2)
+	dpX, dpY := hypr.ComputeCenteredPosition(dp1, w, h)
+	if dpX != 1350+(2400-w)/2 || dpY != 26+(1324-h)/2 {
+		t.Fatalf("DP-1 centered position got (%d,%d), want (%d,%d)", dpX, dpY, 1350+(2400-w)/2, 26+(1324-h)/2)
 	}
 
-	xTL, yTL := hypr.ComputeWindowPosition(hypr.CursorPos{X: 1355, Y: 5}, dp1, w, h)
-	if xTL != 1350+16 || yTL != 26+16 {
-		t.Fatalf("top-left clamp got (%d,%d), want (%d,%d)", xTL, yTL, 1366, 42)
+	hdmiX, hdmiY := hypr.ComputeCenteredPosition(hdmi, w, h)
+	if hdmiX != (1350-w)/2 || hdmiY != 26+(2374-h)/2 {
+		t.Fatalf("HDMI-A-1 centered position got (%d,%d), want (%d,%d)", hdmiX, hdmiY, (1350-w)/2, 26+(2374-h)/2)
 	}
 
-	xBR, yBR := hypr.ComputeWindowPosition(hypr.CursorPos{X: 3745, Y: 1345}, dp1, w, h)
-	if xBR != 1350+2400-w-16 || yBR != 1350-h-16 {
-		t.Fatalf("bottom-right clamp got (%d,%d), want (%d,%d)", xBR, yBR, 1350+2400-w-16, 1350-h-16)
+	clients := []hypr.Client{
+		{Address: "0x1", Class: hypr.AppID, PID: 100, Mapped: false, At: [2]int{0, 0}, Size: [2]int{w, h}},
+		{Address: "0x2", Class: hypr.AppID, PID: 200, Mapped: true, At: [2]int{0, 0}, Size: [2]int{w, h}},
+		{Address: "0x3", Class: "other", PID: 100, Mapped: true, At: [2]int{0, 0}, Size: [2]int{w, h}},
+		{Address: "0x4", Class: hypr.AppID, PID: 100, Mapped: true, At: [2]int{dpX + 2, dpY - 1}, Size: [2]int{w, h}},
+	}
+	found, ok := hypr.FindMappedClient(clients, hypr.AppID, 100)
+	if !ok || found.Address != "0x4" {
+		t.Fatalf("expected mapped client 0x4, got %+v (ok=%v)", found, ok)
+	}
+	if !hypr.IsWindowAt(found, dpX, dpY, w, h, 4) {
+		t.Fatalf("expected client %+v to match (%d,%d %dx%d) within tol 4", found, dpX, dpY, w, h)
+	}
+	if hypr.IsWindowAt(found, dpX+20, dpY, w, h, 4) {
+		t.Fatalf("expected client %+v not to match shifted target", found)
 	}
 
 	if !hypr.IsTerminal([]string{"terminal*"}) || hypr.IsTerminal([]string{"floating-window"}) {

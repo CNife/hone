@@ -1,11 +1,11 @@
 {
   "entities": {
-    "requirement.cursor_near_popup": {
+    "requirement.centered_popup": {
       "verifier_symbols": {
-        "tests::integration_test::TestMonitorCursorPositioning": {
+        "tests::integration_test::TestMonitorCenteredPositioning": {
           "file": "tests/integration_test.go",
-          "signature_hash": "3be5fe40325d5ff59f954139b4303e41df81382f499b6e733f02bdfbf0ecc95d",
-          "body_hash": "e05b1a6adae1c27269c11ce30843d62fb4bdc45c0225e3f8266ec85d31aa524b"
+          "signature_hash": "bca883016db97522b1c604685bf717bf8741e7daf0647c1a5189dd463e54bed8",
+          "body_hash": "7d843e121292c298da82f65faa5956900c0786cc0d3d2cb4783ca74cefa52e39"
         }
       }
     },
