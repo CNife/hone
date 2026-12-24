@@ -1,4 +1,5 @@
 {
   "name": "hone",
-  "identifier": "io.cnife.hone"
+  "identifier": "io.cnife.hone",
+  "version": "0.1.0"
 }

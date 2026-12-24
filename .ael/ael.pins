@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "requirement.cursor_near_popup": {
+      "verifier_symbols": {
+        "tests::integration_test::TestMonitorCursorPositioning": {
+          "file": "tests/integration_test.go",
+          "signature_hash": "3be5fe40325d5ff59f954139b4303e41df81382f499b6e733f02bdfbf0ecc95d",
+          "body_hash": "e05b1a6adae1c27269c11ce30843d62fb4bdc45c0225e3f8266ec85d31aa524b"
+        }
+      }
+    },
+    "requirement.fidelity_verification": {
+      "verifier_symbols": {
+        "tests::integration_test::TestFidelityAlertsAndCleanPass": {
+          "file": "tests/integration_test.go",
+          "signature_hash": "843c1a7ff7fa539bbb154c324b620711404fc22ff85e270c952911c72f8f99f7",
+          "body_hash": "ab7522d3ad206b0de64ce7e44479b9da6aeb49ea5acf5452497c5ccdfc7a6ade"
+        }
+      }
+    },
+    "requirement.single_active_session": {
+      "verifier_symbols": {
+        "tests::integration_test::TestIPCTriggerDeduplication": {
+          "file": "tests/integration_test.go",
+          "signature_hash": "64b3c86a7d3b1e829efc2eb62a4ef4c7863c3b7c89961ce167fd12a9c377a754",
+          "body_hash": "8fead5284036ca7e928f54ab402fe47221807d43cac9593c0b02b9c222da6b98"
+        }
+      }
+    },
+    "requirement.streaming_polish": {
+      "verifier_symbols": {
+        "tests::integration_test::TestLongTextChunkingAndSeamContext": {
+          "file": "tests/integration_test.go",
+          "signature_hash": "d7aa2a92263ff19c9698c9463b5ab658828462262b9048383b510fda33629c55",
+          "body_hash": "bc68ef921f0f847bffb3fbafd5c926f6888675af5ca0cdca22c4c270517c9494"
+        },
+        "tests::integration_test::TestShortTextStreamingEndToEnd": {
+          "file": "tests/integration_test.go",
+          "signature_hash": "2395432cb956b3c1102c42dfb0bc7ba6194b1fbaa06b1843b8421d9186db8ea0",
+          "body_hash": "3d948a47ef07a844d5fc624259dfa2f0301e9bf98eb2f431f80be67fb5b51d58"
+        }
+      }
+    },
+    "invariant.llm_error_fail_fast": {
+      "verifier_symbols": {
+        "tests::integration_test::TestLLMErrorHandling": {
+          "file": "tests/integration_test.go",
+          "signature_hash": "492350be1140eccf6b2d40882342c1b4d3c9fec1d5aa1c201ced703296299a54",
+          "body_hash": "5f32e12a33d1f22df25d076b8df741361d74b9c9a47a90e7774d6e134ea7e988"
+        }
+      }
+    },
+    "invariant.single_active_trigger": {
+      "verifier_symbols": {
+        "tests::integration_test::TestIPCTriggerDeduplication": {
+          "file": "tests/integration_test.go",
+          "signature_hash": "64b3c86a7d3b1e829efc2eb62a4ef4c7863c3b7c89961ce167fd12a9c377a754",
+          "body_hash": "8fead5284036ca7e928f54ab402fe47221807d43cac9593c0b02b9c222da6b98"
+        }
+      }
+    }
+  }
+}
