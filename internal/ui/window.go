@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -60,9 +61,7 @@ func (a *App) HandleTrigger(done func()) {
 		return
 	}
 
-	cursor, cursorErr := hypr.QueryCursorPos()
 	monitors, monErr := hypr.QueryMonitors()
-
 	sel, err := hypr.CaptureSelection(target, a.cfg.Paste)
 	if err != nil {
 		if errors.Is(err, hypr.ErrNoSelection) {
@@ -79,12 +78,10 @@ func (a *App) HandleTrigger(done func()) {
 	posX, posY := 0, 0
 	hasPos := false
 	if monErr == nil {
-		if mon, ok := hypr.FindMonitorForCursor(cursor, monitors); ok {
+		if mon, ok := hypr.FindMonitorForWindow(target, monitors); ok {
 			winW, winH = hypr.ComputeWindowSize(charCount, mon)
-			if cursorErr == nil {
-				posX, posY = hypr.ComputeWindowPosition(cursor, mon, winW, winH)
-				hasPos = true
-			}
+			posX, posY = hypr.ComputeCenteredPosition(mon, winW, winH)
+			hasPos = true
 		}
 	}
 
@@ -165,27 +162,62 @@ func (sess *session) open() {
 	if sess.hasPos {
 		opts.Position = &mygo.Point{X: sess.posX, Y: sess.posY}
 	}
+	placeCtx, placeCancel := context.WithCancel(context.Background())
 
 	w := mygo.NewWindow(opts)
 	sess.win = w
 	w.OnClosed(func() {
+		placeCancel()
 		sess.stopRequest()
 		sess.release()
 	})
 	w.Focus()
-
 	if sess.hasPos {
-		go placeWindowWithRetry(hypr.AppID, sess.posX, sess.posY, sess.winW, sess.winH)
+		go placeWindow(placeCtx, hypr.AppID, os.Getpid(), sess.target.Workspace.ID, sess.posX, sess.posY, sess.winW, sess.winH)
 	}
 
 	sess.startPolish()
 }
 
-func placeWindowWithRetry(appID string, x, y, w, h int) {
-	for range 12 {
-		time.Sleep(25 * time.Millisecond)
-		if err := hypr.PositionWindow(appID, x, y, w, h); err == nil {
+func placeWindow(ctx context.Context, appID string, pid, workspaceID, x, y, w, h int) {
+	const (
+		pollInterval = 20 * time.Millisecond
+		maxPolls     = 75
+		maxMoves     = 3
+		posTolerance = 4
+	)
+
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
+
+	moves := 0
+	for range maxPolls {
+		select {
+		case <-ctx.Done():
 			return
+		case <-ticker.C:
+		}
+
+		clients, err := hypr.QueryClients()
+		if err != nil {
+			continue
+		}
+		client, ok := hypr.FindMappedClient(clients, appID, pid)
+		if !ok {
+			continue
+		}
+		onTargetWS := workspaceID <= 0 || client.Workspace.ID == workspaceID
+		if onTargetWS && hypr.IsWindowAt(client, x, y, w, h, posTolerance) {
+			return
+		}
+		if moves >= maxMoves {
+			return
+		}
+		if !onTargetWS {
+			_ = hypr.MoveWindowToWorkspace(client.Address, workspaceID)
+		}
+		if err := hypr.PositionWindow(client.Address, x, y, w, h); err == nil {
+			moves++
 		}
 	}
 }
